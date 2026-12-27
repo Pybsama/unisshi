@@ -15,10 +15,13 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+	#[command(about = "asks you for information about your day.")]
 	Today {
-		#[arg(long)]
+		#[arg(long, help = "Replace today's report if it already exists")]
 		overwrite: bool
 	},
+	#[command(about = "asks you for your current thought and adds it to your day report.")]
 	Thought,
+	#[command(about = "asks you the checks you missed.")]
 	Recheck,
 }
