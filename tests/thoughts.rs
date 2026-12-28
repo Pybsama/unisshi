@@ -1,0 +1,84 @@
+use std::fs;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+static NEXT_HOME: AtomicU64 = AtomicU64::new(0);
+
+struct TestHome(PathBuf);
+
+impl TestHome {
+	fn new() -> Self {
+		let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+		let id = NEXT_HOME.fetch_add(1, Ordering::Relaxed);
+		let path = std::env::temp_dir().join(format!("unisshi-test-{}-{nanos}-{id}", std::process::id()));
+		fs::create_dir(&path).unwrap();
+		fs::create_dir(path.join("diary")).unwrap();
+		Self(path)
+	}
+
+	fn run(&self, command: &str, input: &str) {
+		let mut child = Command::new(env!("CARGO_BIN_EXE_unisshi"))
+			.arg(command)
+			.env_clear()
+			.env("HOME", &self.0)
+			.stdin(Stdio::piped())
+			.stdout(Stdio::piped())
+			.stderr(Stdio::piped())
+			.spawn().unwrap();
+		child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+		let output = child.wait_with_output().unwrap();
+		assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+	}
+
+	fn report(&self) -> String {
+		let files: Vec<_> = fs::read_dir(self.0.join("diary")).unwrap()
+			.map(|entry| entry.unwrap().path())
+			.filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+			.collect();
+		assert_eq!(files.len(), 1);
+		fs::read_to_string(&files[0]).unwrap()
+	}
+}
+
+impl Drop for TestHome {
+	fn drop(&mut self) {
+		fs::remove_dir_all(&self.0).unwrap();
+	}
+}
+
+#[test]
+fn today_keeps_answers_but_does_not_save_an_empty_thought() {
+	let home = TestHome::new();
+	fs::write(
+		home.0.join("diary/template.json"),
+		r#"{"queries":[{"item":"Example","prompt":"Example prompt"}]}"#,
+	).unwrap();
+	home.run("today", "Synthetic answer\n  \t\n");
+	let initial = "## Queries\nExample: Synthetic answer\n\n## Thoughts\n";
+	assert_eq!(home.report(), initial);
+	home.run("thought", "Later synthetic entry\n");
+	let saved = home.report();
+	assert!(saved.starts_with(initial));
+	assert!(saved.ends_with("]: Later synthetic entry\n"));
+}
+
+#[test]
+fn appending_blank_thoughts_does_not_change_the_report() {
+	let home = TestHome::new();
+	home.run("today", "First synthetic entry\n");
+	let initial = home.report();
+	assert!(initial.ends_with("]: First synthetic entry\n"));
+
+	for blank in ["\n", "  \t\n"] {
+		home.run("thought", blank);
+		assert_eq!(home.report(), initial);
+	}
+
+	home.run("thought", "Second synthetic entry\n");
+	let final_report = home.report();
+	assert!(final_report.starts_with(&initial));
+	assert!(final_report.ends_with("]: Second synthetic entry\n"));
+}
