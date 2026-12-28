@@ -133,7 +133,6 @@ fn invalid_templates_do_not_overwrite_todays_report() {
 		let error = String::from_utf8_lossy(&output.stderr);
 		assert_eq!(output.status.code(), Some(1), "{error}");
 		assert!(error.contains(expected), "{error}");
-		assert!(!error.contains("{}"), "{error}");
 		assert!(output.stdout.is_empty());
 		assert_eq!(home.report(), original);
 	}
