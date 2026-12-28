@@ -5,7 +5,7 @@ mod template;
 use std::fs::{write, read_to_string, create_dir_all};
 use std::env::var;
 use std::process::exit;
-use std::io::Error as IOError;
+use std::io::{Error as IOError, ErrorKind};
 use chrono::Local;
 use clap::Parser;
 use crate::args::{Cli, Commands};
@@ -98,16 +98,11 @@ fn handle_thought(report: &mut String) {
 }
 
 fn get_template(diary_dir: &str) -> Option<Template> {
-	if let Ok(val) = &read_to_string(
-		&format!("{}/template.json", diary_dir)
-	) {
-		return serde_json::from_value(
-			serde_json::from_str(val)
-				.expect_or_exit("Failed to parse template file due to {}")
-		).expect_or_exit("Failed to use template file due to {}");
-	} else {
-		return None;
+	let contents = match read_to_string(format!("{diary_dir}/template.json")) {
+		Err(error) if error.kind() == ErrorKind::NotFound => return None,
+		result => result.expect_or_exit("Failed to read template file"),
 	};
+	serde_json::from_str(&contents).expect_or_exit("Failed to parse template file")
 }
 
 fn get_report(diary_dir: &str, current_date: &str) -> Result<String, IOError> {
