@@ -140,7 +140,7 @@ fn main() {
 
 			if !get_report(&diary_dir, &current_date).ok().is_none() && !overwrite {
 				eprintln!("A report already exists. --overwrite bypasses this.");
-				return;
+				exit(1);
 			}
 			if let Some(template) = get_template(&diary_dir) {
 				handle_checks(template.checks.as_deref(), &mut report);

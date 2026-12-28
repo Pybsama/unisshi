@@ -82,3 +82,20 @@ fn appending_blank_thoughts_does_not_change_the_report() {
 	assert!(final_report.starts_with(&initial));
 	assert!(final_report.ends_with("]: Second synthetic entry\n"));
 }
+
+#[test]
+fn today_reports_failure_when_it_refuses_to_overwrite() {
+	let home = TestHome::new();
+	home.run("today", "First entry\n");
+	let original = home.report();
+
+	let output = Command::new(env!("CARGO_BIN_EXE_unisshi"))
+		.arg("today")
+		.env_clear()
+		.env("HOME", &home.0)
+		.output().unwrap();
+
+	assert_eq!(home.report(), original);
+	assert!(String::from_utf8_lossy(&output.stderr).contains("--overwrite"));
+	assert_eq!(output.status.code(), Some(1));
+}
