@@ -99,3 +99,41 @@ fn today_reports_failure_when_it_refuses_to_overwrite() {
 	assert!(String::from_utf8_lossy(&output.stderr).contains("--overwrite"));
 	assert_eq!(output.status.code(), Some(1));
 }
+
+#[test]
+fn invalid_templates_do_not_overwrite_todays_report() {
+	let home = TestHome::new();
+	home.run("today", "Keep this entry\n");
+	let original = home.report();
+	let answer = home.0.join("answer");
+	fs::write(&answer, "\n\n\n").unwrap();
+
+	let cases: &[(&[u8], &str)] = &[
+		(br#"{"cheks":[]}"#, "unknown field `cheks`"),
+		(
+			br#"{"checks":[{"prompt":"A?","item":"A","expected":true,"extra":1}]}"#,
+			"unknown field `extra`",
+		),
+		(
+			br#"{"queries":[{"prompt":"B?","item":"B","typo":1}]}"#,
+			"unknown field `typo`",
+		),
+		(br#"{"checks":[],"checks":[]}"#, "duplicate field `checks`"),
+		(b"{", "Failed to parse template file"),
+		(b"\xff", "Failed to read template file"),
+	];
+	for &(contents, expected) in cases {
+		fs::write(home.0.join("diary/template.json"), contents).unwrap();
+		let output = Command::new(env!("CARGO_BIN_EXE_unisshi"))
+			.args(["today", "--overwrite"])
+			.env_clear()
+			.env("HOME", &home.0)
+			.stdin(fs::File::open(&answer).unwrap())
+			.output().unwrap();
+		let error = String::from_utf8_lossy(&output.stderr);
+		assert_eq!(output.status.code(), Some(1), "{error}");
+		assert!(error.contains(expected), "{error}");
+		assert!(output.stdout.is_empty());
+		assert_eq!(home.report(), original);
+	}
+}

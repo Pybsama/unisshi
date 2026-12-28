@@ -21,3 +21,6 @@ the day, and log internal thoughts in easy-to-map formats.
 - To add queries, create an array in `template.json` called `queries` with
   each item being a Query item, each Query containing two fields:
   `item` (String), `prompt` (String).
+- Unknown or duplicate fields in the template, checks or queries are errors.
+  If the template cannot be read or parsed, `today` and `recheck` stop before
+  changing the report. You can still run `today` without a template file.
