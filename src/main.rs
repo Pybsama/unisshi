@@ -171,19 +171,12 @@ fn main() {
 				.expect_or_exit("Invalid report format: no separator");
 			let checks = first
 				.split("\n")
-				.filter_map(|check|
-					Some(
-						check
-							.to_string()
-							.strip_prefix("[ ] ")?
-							.trim()
-							.to_string()
-					)
-				)
+				.filter_map(|line| line.strip_prefix("[ ] "))
+				.map(str::trim)
 				.map(|check|
 					template_checks
 						.iter()
-						.find(|entry| entry.item == check)
+						.find(|entry| entry.item.trim() == check)
 						.expect_or_exit("Couldn't match report checks to template checks")
 						.clone()
 				)
