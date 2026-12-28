@@ -15,6 +15,9 @@ the day, and log internal thoughts in easy-to-map formats.
 - To add checks, create an array in `template.json` called `checks` with each
   item being a Check item, a Check containing three
   fields: `item` (String), `expected` (bool), and `prompt` (String).
+  NOTE: the `item` feild acts as an identifier, and changing it might lead
+  to a broken diary. It also shouldn't contain newlines like `"did this\n"`
+  or trimable characters in either start or end.
 - To add queries, create an array in `template.json` called `queries` with
   each item being a Query item, each Query containing two fields:
   `item` (String), `prompt` (String).
