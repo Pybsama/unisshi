@@ -129,7 +129,7 @@ fn main() {
 		.format("%Y-%m-%d")
 		.to_string();
 
-	create_dir_all(&diary_dir).expect("Failed to initalize diary dir");
+	create_dir_all(&diary_dir).expect_or_exit("Failed to initalize diary dir");
 	match cli.command {
 		Commands::Today { overwrite } => {
 			let mut report = String::new();
